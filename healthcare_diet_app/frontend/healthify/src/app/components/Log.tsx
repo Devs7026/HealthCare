@@ -34,14 +34,28 @@ export default function Log_data() {
   const [totalCalories, setTotalCalories] = useState<number>(0);
   const [loading,       setLoading]       = useState(true);
 
+  const getTodayDateString = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const fetchTodayFoodLogs = async () => {
+    try {
+      const today = getTodayDateString();
+      const foodRes = await fetch(`http://127.0.0.1:8000/api/foodlogs/?date=${today}`);
+      const foodData = await foodRes.json();
+      setFoodLogs(Array.isArray(foodData) ? foodData : []);
+    } catch { /* silent */ }
+  };
+
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchInitialData = async () => {
       setLoading(true);
       try {
-        const today = new Date().toISOString().split('T')[0];
-        const foodRes = await fetch(`http://127.0.0.1:8000/api/foodlogs/?date=${today}`);
-        const foodData = await foodRes.json();
-        setFoodLogs(foodData);
+        await fetchTodayFoodLogs();
 
         const response = await fetch('/food_calories.csv');
         const csvText  = await response.text();
@@ -58,8 +72,15 @@ export default function Log_data() {
       } catch { /* silent */ }
       finally { setLoading(false); }
     };
-    fetchData();
+    fetchInitialData();
   }, []);
+
+  // Automatically refresh food logs whenever switching to the recommendations/advice tab
+  useEffect(() => {
+    if (activeTab === "recommendations") {
+      fetchTodayFoodLogs();
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     let total = 0;
@@ -146,10 +167,17 @@ export default function Log_data() {
 
       {/* Tab content */}
       <div className="flex-1 animate-fade-in-up" style={{ padding: '0' }}>
-        {activeTab === "food"            && <Food />}
-        {activeTab === "history"         && <History />}
-        {activeTab === "symptoms"        && <Symptoms />}
-        {activeTab === "recommendations" && <Recommendations totalCalories={totalCalories} loading={loading} />}
+        {activeTab === "food"            && <Food onFoodLogged={fetchTodayFoodLogs} />}
+        {activeTab === "history"         && <History onLogChanged={fetchTodayFoodLogs} />}
+        {activeTab === "symptoms"        && <Symptoms onSymptomChanged={fetchTodayFoodLogs} />}
+        {activeTab === "recommendations" && (
+          <Recommendations
+            totalCalories={totalCalories}
+            todayFoodCount={foodLogs.length}
+            loading={loading}
+            onRefresh={fetchTodayFoodLogs}
+          />
+        )}
         {activeTab === "calorie"         && <CalorieLookup />}
       </div>
     </div>

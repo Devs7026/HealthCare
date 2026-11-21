@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { saveAs } from 'file-saver';
 
@@ -24,7 +25,11 @@ const groupByDate = (logs: FoodLog[]) =>
     return acc;
   }, {});
 
-const History: React.FC = () => {
+interface HistoryProps {
+  onLogChanged?: () => void;
+}
+
+const History: React.FC<HistoryProps> = ({ onLogChanged }) => {
   const [foodLogs,     setFoodLogs]     = useState<FoodLog[]>([]);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState<string | null>(null);
@@ -34,6 +39,20 @@ const History: React.FC = () => {
   const [editLog,      setEditLog]      = useState<FoodLog | null>(null);
   const [editForm,     setEditForm]     = useState({ food: '', quantity: '', meal: '', date: '' });
   const [infoMsg,      setInfoMsg]      = useState<string | null>(null);
+  const [mounted,      setMounted]      = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (editLog || deleteId !== null) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [editLog, deleteId]);
 
   const fetchFoodLogs = async (date?: string) => {
     setLoading(true);
@@ -63,6 +82,7 @@ const History: React.FC = () => {
       setFoodLogs(prev => prev.filter(l => l.id !== id));
       setFilteredLogs(prev => prev.filter(l => l.id !== id));
       setDeleteId(null);
+      onLogChanged?.();
     } catch {
       setError('Failed to delete food log');
     }
@@ -72,6 +92,7 @@ const History: React.FC = () => {
     setEditLog(log);
     setEditForm({ food: log.food, quantity: log.quantity, meal: log.meal, date: log.date });
     setInfoMsg(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleEditChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -88,6 +109,7 @@ const History: React.FC = () => {
       setEditLog(null);
       setInfoMsg('Food log updated successfully!');
       setTimeout(() => setInfoMsg(null), 3000);
+      onLogChanged?.();
     } catch {
       setError('Failed to update food log');
     }
@@ -138,7 +160,6 @@ const History: React.FC = () => {
           type="date"
           value={filterDate}
           onChange={e => setFilterDate(e.target.value)}
-          style={{ colorScheme: 'dark' }}
           className="glass-input"
           style={{
             background: 'rgba(255,255,255,0.05)',
@@ -307,42 +328,7 @@ const History: React.FC = () => {
                         </button>
                       </div>
 
-                      {/* Delete confirm */}
-                      {deleteId === log.id && (
-                        <div style={{
-                          position: 'fixed', inset: 0, zIndex: 100,
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)',
-                        }}>
-                          <div style={{
-                            background: 'var(--bg-elevated)',
-                            border: '1px solid rgba(244,63,94,0.3)',
-                            borderRadius: '1.25rem',
-                            padding: '2rem',
-                            maxWidth: '380px', width: '90vw',
-                            textAlign: 'center',
-                          }}>
-                            <div style={{ fontSize: '2rem', marginBottom: '0.75rem' }}>🗑️</div>
-                            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>Delete this record?</div>
-                            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
-                              "{log.food}" — {log.meal} on {date}
-                            </div>
-                            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
-                              <button onClick={() => handleDelete(log.id)} style={{
-                                padding: '0.6rem 1.5rem', borderRadius: '0.75rem',
-                                border: 'none', background: '#f43f5e',
-                                color: 'white', fontWeight: 700, cursor: 'pointer',
-                              }}>Delete</button>
-                              <button onClick={() => setDeleteId(null)} style={{
-                                padding: '0.6rem 1.5rem', borderRadius: '0.75rem',
-                                border: '1px solid rgba(255,255,255,0.1)',
-                                background: 'rgba(255,255,255,0.06)',
-                                color: 'var(--text-secondary)', fontWeight: 600, cursor: 'pointer',
-                              }}>Cancel</button>
-                            </div>
-                          </div>
-                        </div>
-                      )}
+
                     </div>
                   );
                 })}
@@ -352,19 +338,82 @@ const History: React.FC = () => {
         </div>
       )}
 
-      {/* Edit Modal */}
-      {editLog && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 100,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(12px)',
-        }}>
+      {/* Delete Modal (Portaled directly to body, anchored to top) */}
+      {mounted && deleteId !== null && (() => {
+        const targetLog = foodLogs.find(l => l.id === deleteId);
+        return createPortal(
+          <div
+            onClick={(e) => { if (e.target === e.currentTarget) setDeleteId(null); }}
+            style={{
+              position: 'fixed',
+              top: 0, left: 0, right: 0, bottom: 0,
+              width: '100vw', height: '100vh',
+              zIndex: 9999,
+              display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
+              paddingTop: 'max(3rem, 8vh)', paddingBottom: '2rem', paddingLeft: '1rem', paddingRight: '1rem',
+              overflowY: 'auto',
+              background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
+            }}
+          >
+            <div style={{
+              background: 'var(--bg-elevated)',
+              border: '1px solid rgba(244,63,94,0.35)',
+              borderRadius: '1.5rem',
+              padding: '2rem',
+              maxWidth: '380px', width: '92vw',
+              textAlign: 'center',
+              boxShadow: '0 20px 50px rgba(0,0,0,0.6), 0 0 30px rgba(244,63,94,0.2)',
+              animation: 'fade-in-down 0.25s ease both',
+            }}>
+              <div style={{ fontSize: '2rem', marginBottom: '0.75rem' }}>🗑️</div>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>Delete this record?</div>
+              {targetLog && (
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
+                  "{targetLog.food}" — {targetLog.meal} on {targetLog.date}
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+                <button onClick={() => handleDelete(deleteId)} style={{
+                  padding: '0.6rem 1.5rem', borderRadius: '0.75rem',
+                  border: 'none', background: '#f43f5e',
+                  color: 'white', fontWeight: 700, cursor: 'pointer',
+                }}>Delete</button>
+                <button onClick={() => setDeleteId(null)} style={{
+                  padding: '0.6rem 1.5rem', borderRadius: '0.75rem',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'rgba(255,255,255,0.06)',
+                  color: 'var(--text-secondary)', fontWeight: 600, cursor: 'pointer',
+                }}>Cancel</button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        );
+      })()}
+
+      {/* Edit Modal (Portaled directly to body, anchored right to top) */}
+      {mounted && editLog && createPortal(
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setEditLog(null); }}
+          style={{
+            position: 'fixed',
+            top: 0, left: 0, right: 0, bottom: 0,
+            width: '100vw', height: '100vh',
+            zIndex: 9999,
+            display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
+            paddingTop: 'max(2rem, 5vh)', paddingBottom: '2rem', paddingLeft: '1rem', paddingRight: '1rem',
+            overflowY: 'auto',
+            background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
+          }}
+        >
           <div style={{
             background: 'var(--bg-elevated)',
             border: '1px solid rgba(99,102,241,0.25)',
             borderRadius: '1.5rem',
             padding: '2rem',
-            maxWidth: '420px', width: '90vw',
+            maxWidth: '440px', width: '92vw',
+            boxShadow: '0 20px 50px rgba(0,0,0,0.6), 0 0 30px rgba(99,102,241,0.2)',
+            animation: 'fade-in-down 0.25s ease both',
           }}>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '1.5rem' }}>
               ✏️ Edit Food Log
@@ -388,12 +437,43 @@ const History: React.FC = () => {
                   MEAL
                 </label>
                 <select
-                  name="meal" value={editForm.meal} onChange={handleEditChange} required
+                  name="meal"
+                  value={editForm.meal}
+                  onChange={handleEditChange}
+                  required
                   className="glass-input"
+                  style={{
+                    colorScheme: 'dark',
+                    color: editForm.meal && MEAL_COLORS[editForm.meal.toLowerCase()]
+                      ? MEAL_COLORS[editForm.meal.toLowerCase()].color
+                      : 'var(--text-primary)',
+                    borderColor: editForm.meal && MEAL_COLORS[editForm.meal.toLowerCase()]
+                      ? `${MEAL_COLORS[editForm.meal.toLowerCase()].color}50`
+                      : 'rgba(255,255,255,0.1)',
+                    background: editForm.meal && MEAL_COLORS[editForm.meal.toLowerCase()]
+                      ? MEAL_COLORS[editForm.meal.toLowerCase()].bg
+                      : 'rgba(255,255,255,0.05)',
+                    fontWeight: 600,
+                  }}
                 >
-                  <option value="">Select meal</option>
-                  {['breakfast','lunch','dinner','snack'].map(m => (
-                    <option key={m} value={m}>{m.charAt(0).toUpperCase() + m.slice(1)}</option>
+                  <option value="" style={{ color: '#94a3b8', background: '#0b1120' }}>Select meal</option>
+                  {[
+                    { value: 'breakfast', label: '🌅 Breakfast', color: '#f59e0b' },
+                    { value: 'lunch',     label: '☀️ Lunch',     color: '#22d3ee' },
+                    { value: 'dinner',    label: '🌙 Dinner',    color: '#818cf8' },
+                    { value: 'snack',     label: '🍎 Snack',     color: '#10b981' },
+                  ].map(m => (
+                    <option
+                      key={m.value}
+                      value={m.value}
+                      style={{
+                        color: m.color,
+                        background: '#0b1120',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {m.label}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -424,7 +504,8 @@ const History: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

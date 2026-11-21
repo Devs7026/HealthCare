@@ -1,4 +1,5 @@
 import React, { useState, useEffect, ChangeEvent, FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { saveAs } from 'file-saver';
@@ -33,7 +34,29 @@ const getSeverityConfig = (severity: number) => {
   return { color: '#10b981', bg: 'rgba(16,185,129,0.12)', label: 'Mild' };
 };
 
-const SymptomsLog: React.FC = () => {
+const MEAL_BADGES: Record<string, { icon: string; color: string; bg: string }> = {
+  breakfast: { icon: '🌅', color: '#f59e0b', bg: 'rgba(245,158,11,0.15)' },
+  lunch:     { icon: '☀️', color: '#22d3ee', bg: 'rgba(34,211,238,0.15)' },
+  dinner:    { icon: '🌙', color: '#818cf8', bg: 'rgba(99,102,241,0.15)' },
+  snack:     { icon: '🍎', color: '#10b981', bg: 'rgba(16,185,129,0.15)' },
+};
+
+const COMMON_SYMPTOMS = [
+  { name: 'Headache',       icon: '🤕', color: '#f43f5e' },
+  { name: 'Bloating',       icon: '🫄', color: '#f59e0b' },
+  { name: 'Nausea',         icon: '🤢', color: '#10b981' },
+  { name: 'Fatigue',        icon: '⚡', color: '#38bdf8' },
+  { name: 'Acid Reflux',    icon: '🔥', color: '#fb7185' },
+  { name: 'Stomach Cramps', icon: '😣', color: '#ec4899' },
+  { name: 'Gas',            icon: '💨', color: '#a78bfa' },
+  { name: 'Dizziness',      icon: '🌀', color: '#2dd4bf' },
+];
+
+interface SymptomsProps {
+  onSymptomChanged?: () => void;
+}
+
+const SymptomsLog: React.FC<SymptomsProps> = ({ onSymptomChanged }) => {
   const [symptoms,        setSymptoms]        = useState<Symptom[]>([]);
   const [foodLogs,        setFoodLogs]        = useState<FoodLog[]>([]);
   const [loading,         setLoading]         = useState(false);
@@ -43,8 +66,22 @@ const SymptomsLog: React.FC = () => {
   const [form, setForm] = useState<SymptomForm>({
     symptom: '', severity: '', notes: '', occurred_at: '', food_log: '',
   });
+  const [mounted, setMounted] = useState(false);
 
-  useEffect(() => { fetchSymptoms(); fetchFoodLogs(); }, []);
+  useEffect(() => {
+    setMounted(true);
+    fetchSymptoms();
+    fetchFoodLogs();
+  }, []);
+
+  useEffect(() => {
+    if (showModal) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [showModal]);
 
   const fetchSymptoms = async () => {
     setLoading(true);
@@ -69,6 +106,7 @@ const SymptomsLog: React.FC = () => {
       : { symptom: '', severity: '', notes: '', occurred_at: '', food_log: '' }
     );
     setShowModal(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -95,6 +133,7 @@ const SymptomsLog: React.FC = () => {
       setEditingSymptom(null);
       setForm({ symptom: '', severity: '', notes: '', occurred_at: '', food_log: '' });
       fetchSymptoms();
+      onSymptomChanged?.();
     } catch (error: any) {
       toast.error(error.response?.data ? Object.values(error.response.data).join(' ') : 'Error saving symptom!');
     } finally {
@@ -108,6 +147,7 @@ const SymptomsLog: React.FC = () => {
       await axios.delete(`http://127.0.0.1:8000/api/symptoms/${id}/`);
       toast.success('Symptom deleted!');
       fetchSymptoms();
+      onSymptomChanged?.();
     } catch { toast.error('Failed to delete symptom!'); }
   };
 
@@ -264,20 +304,29 @@ const SymptomsLog: React.FC = () => {
         </div>
       )}
 
-      {/* Add/Edit Modal */}
-      {showModal && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 100,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(12px)',
-        }}>
+      {/* Add/Edit Modal (Portaled directly to body, anchored right to top) */}
+      {mounted && showModal && createPortal(
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowModal(false); }}
+          style={{
+            position: 'fixed',
+            top: 0, left: 0, right: 0, bottom: 0,
+            width: '100vw', height: '100vh',
+            zIndex: 9999,
+            display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
+            paddingTop: 'max(2rem, 5vh)', paddingBottom: '2rem', paddingLeft: '1rem', paddingRight: '1rem',
+            overflowY: 'auto',
+            background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
+          }}
+        >
           <div style={{
             background: 'var(--bg-elevated)',
             border: '1px solid rgba(99,102,241,0.25)',
             borderRadius: '1.5rem',
             padding: '2rem',
             maxWidth: '500px', width: '92vw',
-            maxHeight: '90vh', overflowY: 'auto',
+            boxShadow: '0 20px 50px rgba(0,0,0,0.6), 0 0 30px rgba(99,102,241,0.2)',
+            animation: 'fade-in-down 0.25s ease both',
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
@@ -299,13 +348,75 @@ const SymptomsLog: React.FC = () => {
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
                     SYMPTOM *
                   </label>
-                  <input type="text" name="symptom" value={form.symptom} onChange={handleChange} required placeholder="e.g. Headache, Fatigue..." className="glass-input" />
+                  <input
+                    type="text"
+                    name="symptom"
+                    list="common-symptoms-list"
+                    value={form.symptom}
+                    onChange={handleChange}
+                    required
+                    placeholder="e.g. Headache, Fatigue..."
+                    className="glass-input"
+                    style={{
+                      colorScheme: 'dark',
+                      color: COMMON_SYMPTOMS.find(s => s.name.toLowerCase() === form.symptom.toLowerCase())?.color || 'var(--text-primary)',
+                      fontWeight: 600,
+                    }}
+                  />
+                  <datalist id="common-symptoms-list">
+                    {COMMON_SYMPTOMS.map(s => (
+                      <option key={s.name} value={s.name}>{s.icon} {s.name}</option>
+                    ))}
+                  </datalist>
                 </div>
                 <div style={{ width: '90px' }}>
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
                     SEVERITY *
                   </label>
-                  <input type="number" name="severity" min="1" max="10" value={form.severity} onChange={handleChange} required placeholder="1–10" className="glass-input" />
+                  <input
+                    type="number"
+                    name="severity"
+                    min="1"
+                    max="10"
+                    value={form.severity}
+                    onChange={handleChange}
+                    required
+                    placeholder="1–10"
+                    className="glass-input"
+                    style={{ colorScheme: 'dark' } as React.CSSProperties}
+                  />
+                </div>
+              </div>
+
+              {/* Quick-select symptom chips */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
+                  COMMON SYMPTOMS:
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.375rem' }}>
+                  {COMMON_SYMPTOMS.map(s => {
+                    const isSelected = form.symptom.toLowerCase() === s.name.toLowerCase();
+                    return (
+                      <button
+                        key={s.name}
+                        type="button"
+                        onClick={() => setForm(prev => ({ ...prev, symptom: s.name }))}
+                        style={{
+                          fontSize: '0.75rem',
+                          padding: '0.25rem 0.6rem',
+                          borderRadius: '9999px',
+                          border: `1px solid ${isSelected ? s.color : 'rgba(255,255,255,0.08)'}`,
+                          background: isSelected ? `${s.color}25` : 'rgba(255,255,255,0.03)',
+                          color: isSelected ? s.color : 'var(--text-secondary)',
+                          fontWeight: isSelected ? 700 : 500,
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                        }}
+                      >
+                        {s.icon} {s.name}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -354,14 +465,47 @@ const SymptomsLog: React.FC = () => {
                 <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
                   RELATED FOOD LOG *
                 </label>
-                <select name="food_log" value={form.food_log} onChange={handleChange} required className="glass-input">
-                  <option value="">Select a food log entry...</option>
-                  {foodLogs.map(log => (
-                    <option key={log.id} value={log.id}>
-                      {log.food} ({log.meal} on {log.date})
-                    </option>
-                  ))}
-                </select>
+                {(() => {
+                  const selectedLog = foodLogs.find(l => String(l.id) === form.food_log);
+                  const selectedBadge = selectedLog ? MEAL_BADGES[selectedLog.meal?.toLowerCase()] : null;
+                  return (
+                    <select
+                      name="food_log"
+                      value={form.food_log}
+                      onChange={handleChange}
+                      required
+                      className="glass-input"
+                      style={{
+                        colorScheme: 'dark',
+                        color: selectedBadge ? selectedBadge.color : 'var(--text-primary)',
+                        borderColor: selectedBadge ? `${selectedBadge.color}50` : 'rgba(255,255,255,0.1)',
+                        background: selectedBadge ? selectedBadge.bg : 'rgba(255,255,255,0.05)',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <option value="" style={{ color: '#94a3b8', background: '#0b1120' }}>
+                        Select a food log entry...
+                      </option>
+                      {foodLogs.map(log => {
+                        const mealKey = log.meal?.toLowerCase() || '';
+                        const badge = MEAL_BADGES[mealKey] || { icon: '🍽️', color: '#38bdf8' };
+                        return (
+                          <option
+                            key={log.id}
+                            value={log.id}
+                            style={{
+                              color: badge.color,
+                              background: '#0b1120',
+                              fontWeight: 600,
+                            }}
+                          >
+                            {badge.icon} {log.meal.charAt(0).toUpperCase() + log.meal.slice(1)}: {log.food} ({log.date})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  );
+                })()}
               </div>
 
               {/* Buttons */}
@@ -393,7 +537,8 @@ const SymptomsLog: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -16,8 +16,25 @@ const MEAL_OPTIONS = [
   { value: 'snack',     label: '🍎 Snack',     color: '#10b981' },
 ];
 
-const Food: React.FC = () => {
-  const [form, setForm] = useState<FoodForm>({ food: '', quantity: '', meal: '', date: '' });
+interface FoodProps {
+  onFoodLogged?: () => void;
+}
+
+const getTodayDateString = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const Food: React.FC<FoodProps> = ({ onFoodLogged }) => {
+  const [form, setForm] = useState<FoodForm>({
+    food: '',
+    quantity: '',
+    meal: '',
+    date: getTodayDateString(),
+  });
   const [loading, setLoading] = useState(false);
   const [selectedMeal, setSelectedMeal] = useState('');
 
@@ -31,8 +48,9 @@ const Food: React.FC = () => {
     try {
       await axios.post('http://127.0.0.1:8000/api/foodlogs/', form);
       toast.success('Food logged successfully! 🎉');
-      setForm({ food: '', quantity: '', meal: '', date: '' });
+      setForm({ food: '', quantity: '', meal: '', date: getTodayDateString() });
       setSelectedMeal('');
+      onFoodLogged?.();
     } catch {
       toast.error('Error logging food. Please try again.');
     } finally {

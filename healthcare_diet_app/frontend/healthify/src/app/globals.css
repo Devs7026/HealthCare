@@ -118,12 +118,12 @@ body {
 
 @keyframes fade-in-up {
   from { opacity: 0; transform: translateY(24px); }
-  to   { opacity: 1; transform: translateY(0); }
+  to   { opacity: 1; transform: none; }
 }
 
 @keyframes fade-in-down {
   from { opacity: 0; transform: translateY(-16px); }
-  to   { opacity: 1; transform: translateY(0); }
+  to   { opacity: 1; transform: none; }
 }
 
 @keyframes slide-in-left {
@@ -254,6 +254,29 @@ body {
 
 .glass-input::placeholder {
   color: var(--text-muted);
+}
+
+/* Select & Option Styling for Glass Inputs */
+select.glass-input {
+  color-scheme: dark;
+  cursor: pointer;
+  background-color: #0b1120;
+}
+
+select.glass-input option {
+  background-color: #0b1120;
+  color: #f1f5f9;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+select.glass-input option:checked {
+  background-color: #312e81;
+  color: #ffffff;
+}
+
+select.glass-input option[value=""] {
+  color: #94a3b8;
 }
 
 /* Stat card */
