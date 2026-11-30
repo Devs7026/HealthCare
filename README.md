@@ -77,7 +77,7 @@ Healthify is split into two main modules:
 
 ## Agentic Architecture
 
-The chatbot uses **Approach C: Groq Native Tool Calling** — the LLM autonomously decides which database tools to call based on the user's question.
+The chatbot uses **Groq Native Tool Calling** — the LLM autonomously decides which database tools to call based on the user's question.
 
 ```mermaid
 flowchart TD
