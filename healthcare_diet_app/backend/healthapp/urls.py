@@ -7,6 +7,8 @@ from .views import (
     api_root,
     chatbot_query,
     chatbot_status,
+    agentic_chatbot_query,
+    get_ai_recommendations,
 )
 
 urlpatterns = [
@@ -17,4 +19,6 @@ urlpatterns = [
     path('symptoms/<int:pk>/', SymptomLogRetrieveUpdateDestroyView.as_view(), name='symptom-detail'),
     path('chatbot/', chatbot_query, name='chatbot-query'),
     path('chatbot/status/', chatbot_status, name='chatbot-status'),
+    path('chatbot/agentic/', agentic_chatbot_query, name='agentic-chatbot-query'),
+    path('recommendations/', get_ai_recommendations, name='ai-recommendations'),
 ]

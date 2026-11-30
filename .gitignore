@@ -1,4 +1,85 @@
-settings.py
-shortcuts.txt
+# ============================================================
+#  HealthCare project — .gitignore
+# ============================================================
+
+# ── Secrets & environment ────────────────────────────────────
 .env
 .env.local
+.env.*.local
+*.env
+
+# settings.py contains SECRET_KEY / DB credentials
+settings.py
+shortcuts.txt
+
+# ── Python ───────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+
+# Virtual environments (backend + AI chatbot)
+venv/
+.venv/
+env/
+ENV/
+
+# Django
+*.sqlite3
+db.sqlite3
+media/
+staticfiles/
+local_settings.py
+
+# Egg / build artefacts
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+
+# ── Node / Next.js (frontend) ────────────────────────────────
+node_modules/
+.next/
+out/
+.nuxt/
+.cache/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Root-level package files (accidental installs outside frontend)
+/package.json
+/package-lock.json
+/yarn.lock
+
+# ── IDE & editor files ───────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.DS_Store
+Thumbs.db
+
+# ── AI / ML artefacts ────────────────────────────────────────
+# Pinecone / vector store local caches
+*.faiss
+*.index
+*.pkl
+*.bin
+
+# Hugging Face model cache (can be very large)
+AI_Medical_Chatbot/venv/
+
+# ── Misc ─────────────────────────────────────────────────────
+*.log
+*.bak
+*.tmp
+*.swp
+*.orig

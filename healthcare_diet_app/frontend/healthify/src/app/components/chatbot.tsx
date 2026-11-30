@@ -7,12 +7,15 @@ interface Message {
   text: string;
   sender: 'user' | 'bot';
   timestamp: Date;
+  toolsUsed?: string[];
 }
 
 const SUGGESTIONS = [
+  "What did I eat yesterday?",
+  "Is my diet causing my symptoms?",
+  "What should I avoid based on my logs?",
   "What are symptoms of diabetes?",
   "How to lower blood pressure?",
-  "What foods boost immunity?",
 ];
 
 const renderFormattedContent = (text: string, isUser: boolean) => {
@@ -115,7 +118,7 @@ const Chatbot: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
-      text: "Hello! I'm your AI medical assistant powered by Google Gemini. Ask me anything about health conditions, symptoms, nutrition, or general medical information. How can I help you today?",
+      text: "Hello! I'm your AI medical assistant powered by Groq (Agentic). Ask me about health conditions, symptoms, and nutrition — or ask personal questions like \"What did I eat yesterday?\" and I'll analyse your own food logs and symptoms automatically!",
       sender: 'bot',
       timestamp: new Date(),
     },
@@ -154,17 +157,19 @@ const Chatbot: React.FC = () => {
     setInputText('');
     setIsLoading(true);
     try {
-      const res = await fetch('http://localhost:8000/api/chatbot/', {
+      const res = await fetch('http://localhost:8000/api/chatbot/agentic/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: userMessage.text }),
       });
       const data = await res.json();
+      const toolsUsed: string[] = data.tools_used ?? [];
       setMessages(prev => [...prev, {
         id: (Date.now() + 1).toString(),
         text: res.ok ? data.answer : `Sorry, I encountered an error: ${data.error || 'Unknown error'}. Please try again.`,
         sender: 'bot',
         timestamp: new Date(),
+        toolsUsed: toolsUsed.length > 0 ? toolsUsed : undefined,
       }]);
     } catch {
       setMessages(prev => [...prev, {
@@ -253,7 +258,7 @@ const Chatbot: React.FC = () => {
               AI Medical Assistant
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              Powered by Google Gemini
+              Powered by Groq (Agentic)
             </div>
           </div>
 
@@ -338,6 +343,26 @@ const Chatbot: React.FC = () => {
                 }}
               >
                 {renderFormattedContent(message.text, message.sender === 'user')}
+                {/* Tool-use badge */}
+                {message.sender === 'bot' && message.toolsUsed && message.toolsUsed.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: '0.5rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      padding: '0.2rem 0.6rem',
+                      borderRadius: '9999px',
+                      background: 'rgba(16,185,129,0.12)',
+                      border: '1px solid rgba(16,185,129,0.25)',
+                      fontSize: '0.7rem',
+                      color: '#10b981',
+                      fontWeight: 600,
+                    }}
+                  >
+                    🔧 Used your data: {message.toolsUsed.join(', ')}
+                  </div>
+                )}
                 <p
                   style={{
                     fontSize: '0.68rem',
@@ -465,7 +490,7 @@ const Chatbot: React.FC = () => {
               onKeyDown={handleKeyDown}
               placeholder={
                 isConnected
-                  ? 'Ask about health conditions, symptoms, nutrition...'
+                  ? 'Ask about health or your own food & symptom logs...'
                   : 'Chatbot offline — check backend connection'
               }
               disabled={isLoading || !isConnected}
